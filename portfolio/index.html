@@ -50,6 +50,9 @@
   .tab { flex: none; background: none; border: 1px solid var(--line); border-radius: 99px; padding: 8px 14px; font-size: .85rem; color: var(--dim); }
   .tab[aria-selected="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 650; }
   .tools { display: flex; justify-content: flex-end; align-items: center; gap: 6px; font-size: .78rem; color: var(--dim); margin: 6px 2px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 99px; overflow: hidden; margin-right: auto; }
+  .seg button { background: none; border: none; padding: 8px 14px; font-size: .82rem; color: var(--dim); }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); font-weight: 650; }
   .tools select { background: none; border: none; color: var(--ink); padding: 6px 0; }
 
   .row { display: grid; grid-template-columns: 1fr auto auto; gap: 2px 12px; align-items: center;
@@ -97,7 +100,7 @@
     <div id="notes"></div>
     <div class="summary" id="summary"></div>
     <div class="tabs" id="tabs" role="tablist"></div>
-    <div class="tools"><label for="sort">Sort</label>
+    <div class="tools"><span class="seg" id="mode"><button data-mode="day">Today</button><button data-mode="tot">Total</button></span><label for="sort">Sort</label>
       <select id="sort">
         <option value="sym">Symbol</option>
         <option value="day">Today %</option>
@@ -135,7 +138,7 @@ const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } cat
 // Holdings: { accounts: [ { name, positions: [ { sym, shares, cost|null } ] } ] }
 let book = load(K_POS, { accounts: [] });
 let quotes = load(K_Q, {});          // sym -> normalized quote
-let ui = Object.assign({ tab: "all", sort: "sym" }, load(K_UI, {}));
+let ui = Object.assign({ tab: "all", sort: "sym", mode: "day" }, load(K_UI, {}));
 let openSym = null, lastError = null, pendingImport = null, busy = false;
 
 const CASH = /^(SPAXX|FDRXX|FZFXX|FDIC|FCASH|SPRXX|FZDXX|VMFXX|SWVXX|CASH)$/;
@@ -323,6 +326,7 @@ function render() {
   $("tabs").innerHTML = (book.accounts.length > 1 ? [["all", "All accounts"]] : []).concat(book.accounts.map((a, i) => [String(i), a.name]))
     .map(([id, n]) => `<button class="tab" role="tab" data-tab="${id}" aria-selected="${ui.tab === id || (book.accounts.length === 1)}">${esc(n)}</button>`).join("");
   $("sort").value = ui.sort;
+  for (const b of $("mode").children) b.setAttribute("aria-pressed", b.dataset.mode === ui.mode);
 
   const ls = lines(book.accounts.length === 1 ? "0" : ui.tab);
   const priced = ls.filter(l => l.q);
@@ -351,8 +355,12 @@ function rowHtml(l) {
   const sub = num(l.shares) + (l.cash ? " shares" : l.avg != null ? " @ " + px(l.avg) + " avg." : isCrypto(l.sym) ? "" : " shares");
   let h = `<button class="row" data-sym="${esc(l.sym)}" aria-expanded="${openSym === l.sym}"><div><div class="sym">${esc(label(l.sym))}</div><div class="sub">${sub}</div></div>`;
   if (!q) return h + `<div class="px dim">no quote</div><div class="pill">–</div></button>`;
-  h += `<div class="px"><div class="p">${px(l.last)}</div><div class="c ${cls(l.dayPer)}">${sgnPx(l.dayPer)}</div></div>` +
-       `<div class="pill ${cls(l.dayPct)}">${pct(l.dayPct)}</div>`;
+  if (ui.mode === "tot" && !l.cash)   // gain or loss since you bought, for the whole position
+    h += `<div class="px"><div class="p">${px(l.last)}</div><div class="c ${l.totUsd != null ? cls(l.totUsd) : "dim"}">${l.totUsd != null ? sgn(l.totUsd) : "no cost"}</div></div>` +
+         `<div class="pill ${l.totUsd != null ? cls(l.totPct) : ""}">${l.totUsd != null ? pct(l.totPct) : "–"}</div>`;
+  else
+    h += `<div class="px"><div class="p">${px(l.last)}</div><div class="c ${cls(l.dayPer)}">${sgnPx(l.dayPer)}</div></div>` +
+         `<div class="pill ${cls(l.dayPct)}">${pct(l.dayPct)}</div>`;
   if (q.kind === "pre")
     h += `<div class="ext"><span class="tag">PRE</span><span>pre-market vs. ${px(q.prev)} close</span>${q.stale ? "<span>· not refreshed</span>" : ""}</div>`;
   else if (q.kind === "post")
@@ -425,6 +433,7 @@ $("load").onclick = () => {
 /* ---------- events ---------- */
 $("edit").onclick = openEditor;
 $("refresh").onclick = refresh;
+$("mode").addEventListener("click", e => { const b = e.target.closest("[data-mode]"); if (b) { ui.mode = b.dataset.mode; save(K_UI, ui); render(); } });
 $("sort").onchange = e => { ui.sort = e.target.value; save(K_UI, ui); render(); };
 $("tabs").addEventListener("click", e => { const t = e.target.closest("[data-tab]"); if (t) { ui.tab = t.dataset.tab; save(K_UI, ui); render(); } });
 $("list").addEventListener("click", e => { const r = e.target.closest("[data-sym]"); if (r) { openSym = openSym === r.dataset.sym ? null : r.dataset.sym; render(); } });
