@@ -107,7 +107,7 @@
       </select>
     </div>
     <div id="list"></div>
-    <p class="foot">Quotes from Nasdaq and may be delayed. Extended-hours prices are the latest pre-market or after-hours trade.<br>Holdings are stored only in this browser — nothing is uploaded.</p>
+    <p class="foot">Quotes from Yahoo Finance and may be delayed. Extended-hours prices are the latest pre-market or after-hours trade.<br>Holdings are stored only in this browser — nothing is uploaded.</p>
   </section>
 
   <section id="view-edit" hidden>
@@ -174,15 +174,28 @@ function clockSession(d = new Date()) {
 const SESSION_LABEL = { pre: "Pre-market", open: "Market open", post: "After hours", closed: "Closed" };
 
 /* ---------- quotes ---------- */
-// Prices come from Nasdaq's public quote feed through a small relay (see relay/index.ts),
-// because browsers aren't allowed to call that feed directly. Only ticker symbols are sent.
-const RELAY = { url: "", key: "" };
+// Prices come from public quote feeds through a small relay (see relay/index.ts),
+// because browsers aren't allowed to call those feeds directly. Only ticker symbols are sent.
+const RELAY = { url: "https://jfqzgkiuqfrgubclesaa.supabase.co/functions/v1/quotes", key: "" };
 
 // Normalized quote: { prev, reg, ext, kind: 'pre'|'post'|null, ts }
 //   prev = previous regular close, reg = latest regular-session price,
 //   ext = latest extended-hours trade after that (if any), ts = feed's last-trade text.
 const money = v => { const n = parseFloat(String(v ?? "").replace(/[$,]/g, "")); return isFinite(n) ? n : NaN; };
 function normalize(d) {
+  if (d.n) {                                   // already reduced by the relay
+    const n = d.n;
+    if (!(n.reg > 0)) throw new Error("No price");
+    const ext = n.ext > 0 ? n.ext : null;
+    let prev = n.prev > 0 ? n.prev : n.reg, quiet = false;
+    // A new trading day has started but this stock hasn't traded yet: its move today is zero,
+    // not a repeat of yesterday's change.
+    if (!ext && n.rt) {
+      const now = new Date(), day = d => d.toLocaleDateString("en-CA", { timeZone: "America/New_York" }), et = etParts(now);
+      if (day(new Date(n.rt * 1000)) !== day(now) && et.wd !== "Sat" && et.wd !== "Sun" && et.min >= 240) { prev = n.reg; quiet = true; }
+    }
+    return { prev, reg: n.reg, ext, kind: ext ? (n.kind === "pre" ? "pre" : "post") : null, ts: String(n.ts || ""), quiet };
+  }
   const p = d.p || {}, s = d.s;
   const last = money(p.lastSalePrice);
   if (!(last > 0)) throw new Error("No price");
@@ -338,12 +351,13 @@ function rowHtml(l) {
   else if (q.kind === "post")
     h += `<div class="ext"><span class="tag">AFTER</span><span class="${cls(l.extPer)}">${sgn(l.extPer)} (${pct(l.extPct)})</span><span>· close ${usd(q.reg)} <span class="${cls(l.regPct)}">${pct(l.regPct)}</span></span></div>`;
   else if (q.stale) h += `<div class="ext"><span>not refreshed</span></div>`;
+  else if (q.quiet) h += `<div class="ext"><span>no trades yet today</span></div>`;
   if (openSym === l.sym) {
     const cell = (k, v, c = "") => `<div><div class="k">${k}</div><div class="${c}">${v}</div></div>`;
     h += `<div class="detail">` + cell("Market value", usd(l.value)) + cell("Today", `${sgn(l.dayUsd)} (${pct(l.dayPct)})`, cls(l.dayUsd)) +
       cell("Total gain / loss", l.totUsd != null ? `${sgn(l.totUsd)} (${pct(l.totPct)})` : "–", l.totUsd != null ? cls(l.totUsd) : "dim") +
       cell("Cost basis", l.avg != null ? usd(l.avg * l.costShares) : "–") +
-      (q.kind ? cell(q.kind === "pre" ? "Pre-market move" : "After-hours move", `${sgn(l.extUsd)} (${pct(l.extPct)})`, cls(l.extUsd)) + cell(q.kind === "pre" ? "Prior close" : "Regular session", `${usd(q.reg)} (${pct(q.reg - q.closeChg ? (q.closeChg || 0) / (q.reg - q.closeChg) : 0)})`) : "") +
+      (q.kind ? cell(q.kind === "pre" ? "Pre-market move" : "After-hours move", `${sgn(l.extUsd)} (${pct(l.extPct)})`, cls(l.extUsd)) + cell(q.kind === "pre" ? "Prior close" : "Regular session", usd(q.reg) + (q.kind === "post" ? ` (${pct(l.regPct)})` : "")) : "") +
       (l.parts.length > 1 ? `<div class="wide"><div class="k">By account</div>${l.parts.map(p => `<div>${esc(p.acct)}: ${num(p.shares)}${p.cost != null ? " @ " + usd(p.cost) : ""}</div>`).join("")}</div>` : "") +
       (q.ts ? `<div class="wide dim">Last trade: ${esc(q.ts)}</div>` : "") + `</div>`;
   }
