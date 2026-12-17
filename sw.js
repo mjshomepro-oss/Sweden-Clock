@@ -16,6 +16,8 @@ self.addEventListener('activate', e => {
 // Network-first: always prefer the live page (this widget is edited often),
 // falling back to cache only when offline (e.g. mid-flight, no signal).
 self.addEventListener('fetch', e => {
+  // Leave other sites' requests (e.g. live stock quotes) alone: never cache them.
+  if (new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(
     fetch(e.request)
       .then(r => {
