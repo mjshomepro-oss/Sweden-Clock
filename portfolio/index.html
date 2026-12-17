@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="theme-color" content="#0f1417" />
+<meta name="robots" content="noindex" />
+<link rel="manifest" href="manifest.json" />
+<link rel="icon" href="icon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="icon.svg" />
+<title>Portfolio</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0f1417; --card: #171e22; --line: #263037; --ink: #eef3f4; --dim: #8e9ea5;
+    --up: #4fd695; --up-bg: #0f3a25; --down: #ff7b72; --down-bg: #4a1716; --flat-bg: #2a3439;
+    --accent: #e7ac52;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-variant-numeric: tabular-nums;
+    -webkit-tap-highlight-color: transparent;
+  }
+  main { max-width: 560px; margin: 0 auto; padding: 14px 12px 60px; }
+  button, select, input, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  .up { color: var(--up); } .down { color: var(--down); } .dim { color: var(--dim); }
+
+  .top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .session { font-size: .72rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase;
+    padding: 5px 10px; border-radius: 99px; background: var(--flat-bg); color: var(--dim); }
+  .session.pre, .session.post { background: #3b2c10; color: var(--accent); }
+  .session.open { background: var(--up-bg); color: var(--up); }
+  .updated { flex: 1; font-size: .75rem; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .icon-btn { background: var(--card); border: 1px solid var(--line); border-radius: 10px; min-width: 40px; height: 40px; padding: 0 10px; font-size: 1rem; }
+  .icon-btn.spin span { display: inline-block; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .summary { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px 18px; }
+  .summary .label { font-size: .72rem; letter-spacing: .09em; text-transform: uppercase; color: var(--dim); font-weight: 700; }
+  .total { font-size: 2.1rem; font-weight: 700; letter-spacing: -.02em; margin: 2px 0 10px; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+  .stat .v { font-size: 1.05rem; font-weight: 650; margin-top: 2px; }
+  .stat .s { font-size: .8rem; }
+
+  .tabs { display: flex; gap: 6px; overflow-x: auto; margin: 14px 0 4px; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { flex: none; background: none; border: 1px solid var(--line); border-radius: 99px; padding: 8px 14px; font-size: .85rem; color: var(--dim); }
+  .tab[aria-selected="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 650; }
+  .tools { display: flex; justify-content: flex-end; align-items: center; gap: 6px; font-size: .78rem; color: var(--dim); margin: 6px 2px; }
+  .tools select { background: none; border: none; color: var(--ink); padding: 6px 0; }
+
+  .row { display: grid; grid-template-columns: 1fr auto auto; gap: 2px 12px; align-items: center;
+    width: 100%; text-align: left; background: none; border: none; border-top: 1px solid var(--line); padding: 13px 4px; }
+  .sym { font-size: 1.08rem; font-weight: 650; }
+  .sub { font-size: .82rem; color: var(--dim); }
+  .px { text-align: right; }
+  .px .p { font-size: 1.08rem; font-weight: 600; }
+  .px .c { font-size: .85rem; }
+  .pill { min-width: 84px; text-align: center; padding: 9px 8px; border-radius: 99px; font-weight: 650; font-size: .95rem; background: var(--flat-bg); color: var(--dim); }
+  .pill.up { background: var(--up-bg); color: var(--up); } .pill.down { background: var(--down-bg); color: var(--down); }
+  .ext { grid-column: 1 / -1; font-size: .78rem; color: var(--dim); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .tag { font-size: .66rem; font-weight: 800; letter-spacing: .08em; padding: 2px 6px; border-radius: 5px; background: #3b2c10; color: var(--accent); }
+  .detail { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; background: var(--card); border-radius: 12px; padding: 12px; margin-top: 8px; font-size: .85rem; }
+  .detail .k { color: var(--dim); font-size: .72rem; text-transform: uppercase; letter-spacing: .07em; }
+  .detail .wide { grid-column: 1 / -1; }
+
+  .note { margin: 12px 0; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); font-size: .88rem; line-height: 1.4; }
+  .note.err { border-color: #6b2a27; }
+  .note button, .btn { background: var(--ink); color: var(--bg); border: none; border-radius: 10px; padding: 9px 14px; font-weight: 650; margin: 8px 8px 0 0; }
+  .btn.ghost, .note button.ghost { background: none; color: var(--ink); border: 1px solid var(--line); }
+  .foot { margin-top: 18px; font-size: .74rem; color: var(--dim); line-height: 1.45; text-align: center; }
+
+  /* editor */
+  .acct { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin: 12px 0; }
+  .acct-head { display: flex; gap: 8px; margin-bottom: 8px; }
+  .erow, .ehead { display: grid; grid-template-columns: 1.1fr 1fr 1fr 36px; gap: 6px; margin-bottom: 6px; }
+  .ehead { font-size: .68rem; letter-spacing: .07em; text-transform: uppercase; color: var(--dim); }
+  input, textarea { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 8px; min-width: 0; }
+  textarea { min-height: 90px; font-family: ui-monospace, monospace; font-size: .75rem; }
+  .x { background: none; border: 1px solid var(--line); border-radius: 8px; color: var(--dim); }
+  h2 { font-size: 1.1rem; margin: 6px 0; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <section id="view-main">
+    <div class="top">
+      <span id="session" class="session">–</span>
+      <span id="updated" class="updated"></span>
+      <button id="refresh" class="icon-btn" aria-label="Refresh quotes"><span>↻</span></button>
+      <button id="edit" class="icon-btn" aria-label="Edit holdings">✎</button>
+    </div>
+    <div id="notes"></div>
+    <div class="summary" id="summary"></div>
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <div class="tools"><label for="sort">Sort</label>
+      <select id="sort">
+        <option value="sym">Symbol</option>
+        <option value="day">Today %</option>
+        <option value="dayusd">Today $</option>
+        <option value="val">Value</option>
+        <option value="tot">Total gain %</option>
+      </select>
+    </div>
+    <div id="list"></div>
+    <p class="foot">Quotes from Nasdaq and may be delayed. Extended-hours prices are the latest pre-market or after-hours trade.<br>Holdings are stored only in this browser — nothing is uploaded.</p>
+  </section>
+
+  <section id="view-edit" hidden>
+    <div class="top"><h2 style="flex:1">Holdings</h2><button id="done" class="btn">Save</button><button id="cancel" class="btn ghost">Cancel</button></div>
+    <p class="dim" style="font-size:.84rem">Leave average cost blank if unknown. Money-market funds (SPAXX, FDRXX…) are treated as cash at $1.</p>
+    <div id="accts"></div>
+    <button id="add-acct" class="btn ghost">+ Add account</button>
+    <div class="acct">
+      <div class="ehead" style="display:block">Backup / move to another device</div>
+      <textarea id="io" spellcheck="false" aria-label="Holdings as text"></textarea>
+      <button id="copy" class="btn ghost">Copy</button>
+      <button id="load" class="btn ghost">Load pasted text</button>
+      <span id="io-msg" class="dim" style="font-size:.8rem"></span>
+    </div>
+  </section>
+</main>
+
+<script>
+"use strict";
+/* ---------- storage ---------- */
+const K_POS = "pf.positions.v1", K_Q = "pf.quotes.v2", K_UI = "pf.ui.v1";
+const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+// Holdings: { accounts: [ { name, positions: [ { sym, shares, cost|null } ] } ] }
+let book = load(K_POS, { accounts: [] });
+let quotes = load(K_Q, {});          // sym -> normalized quote
+let ui = Object.assign({ tab: "all", sort: "sym" }, load(K_UI, {}));
+let openSym = null, lastError = null, pendingImport = null, busy = false;
+
+const CASH = /^(SPAXX|FDRXX|FZFXX|FDIC|FCASH|SPRXX|FZDXX|VMFXX|SWVXX|CASH)$/;
+const isCash = s => CASH.test(s);
+
+/* compact form used for backup text and the #import= link: {a:[{n,p:[[sym,shares,cost]]}]} */
+const pack = b => ({ a: b.accounts.map(a => ({ n: a.name, p: a.positions.map(p => [p.sym, p.shares, p.cost]) })) });
+function unpack(o) {
+  if (!o || !Array.isArray(o.a)) throw new Error("Not a holdings backup");
+  return { accounts: o.a.map(a => ({
+    name: String(a.n || "Account").slice(0, 40),
+    positions: (a.p || []).map(p => ({
+      sym: String(p[0] || "").toUpperCase().replace(/[^A-Z0-9.\-^=]/g, "").slice(0, 12),
+      shares: Number(p[1]) || 0,
+      cost: p[2] == null || p[2] === "" || isNaN(Number(p[2])) ? null : Number(p[2])
+    })).filter(p => p.sym && p.shares > 0)
+  })) };
+}
+const b64e = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const b64d = s => decodeURIComponent(escape(atob(s.replace(/-/g, "+").replace(/_/g, "/"))));
+
+/* ---------- market clock (US Eastern) ---------- */
+function etParts(d) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    .formatToParts(d).map(x => [x.type, x.value]));
+  return { wd: p.weekday, min: (+p.hour) * 60 + (+p.minute) };
+}
+function clockSession(d = new Date()) {
+  const { wd, min } = etParts(d);
+  if (wd === "Sat" || wd === "Sun") return "closed";
+  if (min >= 240 && min < 570) return "pre";
+  if (min >= 570 && min < 960) return "open";
+  if (min >= 960 && min < 1200) return "post";
+  return "closed";
+}
+const SESSION_LABEL = { pre: "Pre-market", open: "Market open", post: "After hours", closed: "Closed" };
+
+/* ---------- quotes ---------- */
+// Prices come from Nasdaq's public quote feed through a small relay (see relay/index.ts),
+// because browsers aren't allowed to call that feed directly. Only ticker symbols are sent.
+const RELAY = { url: "", key: "" };
+
+// Normalized quote: { prev, reg, ext, kind: 'pre'|'post'|null, ts }
+//   prev = previous regular close, reg = latest regular-session price,
+//   ext = latest extended-hours trade after that (if any), ts = feed's last-trade text.
+const money = v => { const n = parseFloat(String(v ?? "").replace(/[$,]/g, "")); return isFinite(n) ? n : NaN; };
+function normalize(d) {
+  const p = d.p || {}, s = d.s;
+  const last = money(p.lastSalePrice);
+  if (!(last > 0)) throw new Error("No price");
+  const closed = s ? money(s.lastSalePrice) : NaN;
+  if (closed > 0) {
+    // During pre-market / after hours the feed gives the live trade first and the regular close second.
+    const m = /(\d+):(\d+)\s*(AM|PM)/i.exec(p.lastTradeTimestamp || "");
+    let kind = clockSession() === "pre" ? "pre" : "post";
+    if (m) { const min = (+m[1] % 12 + (/pm/i.test(m[3]) ? 12 : 0)) * 60 + +m[2]; kind = min < 570 ? "pre" : "post"; }
+    // Pre-market: "today" starts from that close. After hours: from the close before it.
+    const prev = kind === "pre" ? closed : closed - (money(s.netChange) || 0);
+    return { prev, reg: closed, ext: last, kind, ts: p.lastTradeTimestamp || "", closeChg: money(s.netChange) || 0 };
+  }
+  return { prev: last - (money(p.netChange) || 0), reg: last, ext: null, kind: null, ts: p.lastTradeTimestamp || "" };
+}
+async function fetchQuotes(syms) {
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 25000);
+  try {
+    const res = await fetch(RELAY.url + "?s=" + encodeURIComponent(syms.join(",")), {
+      signal: ctl.signal, cache: "no-store",
+      headers: RELAY.key ? { Authorization: "Bearer " + RELAY.key, apikey: RELAY.key } : {}
+    });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    return (await res.json()).q || {};
+  } finally { clearTimeout(timer); }
+}
+function symbols() {
+  return [...new Set(book.accounts.flatMap(a => a.positions.map(p => p.sym)).filter(s => !isCash(s)))];
+}
+async function refresh() {
+  if (busy) return; busy = true;
+  const btn = document.getElementById("refresh"); btn.classList.add("spin");
+  const syms = symbols(), failed = [];
+  try {
+    if (!RELAY.url) throw new Error("not set up");
+    const got = syms.length ? await fetchQuotes(syms) : {};
+    for (const s of syms) {
+      try { quotes[s] = Object.assign(normalize(got[s] || {}), { at: Date.now() }); }
+      catch (e) { failed.push(s); if (quotes[s]) quotes[s].stale = true; }
+    }
+    lastError = failed.length ? "No quote for: " + failed.join(", ") : null;
+  } catch (e) {
+    for (const s of syms) if (quotes[s]) quotes[s].stale = true;
+    lastError = RELAY.url ? "Couldn't reach the quote service. Showing the last prices saved on this device." : "Live quotes aren't connected yet.";
+  }
+  for (const s of Object.keys(quotes)) if (!syms.includes(s)) delete quotes[s];
+  save(K_Q, quotes);
+  busy = false; btn.classList.remove("spin");
+  render();
+}
+
+/* ---------- maths ---------- */
+function lines(tab) {
+  const accts = tab === "all" ? book.accounts : book.accounts.filter((a, i) => String(i) === tab);
+  const by = new Map();
+  for (const a of accts) for (const p of a.positions) {
+    let l = by.get(p.sym);
+    if (!l) by.set(p.sym, l = { sym: p.sym, shares: 0, costShares: 0, costSum: 0, parts: [] });
+    l.shares += p.shares;
+    if (p.cost != null) { l.costShares += p.shares; l.costSum += p.shares * p.cost; }
+    l.parts.push({ acct: a.name, shares: p.shares, cost: p.cost });
+  }
+  return [...by.values()].map(l => {
+    const cash = isCash(l.sym), q = cash ? { prev: 1, reg: 1, ext: null, kind: null } : quotes[l.sym];
+    l.cash = cash; l.q = q || null;
+    if (q) {
+      l.last = q.ext ?? q.reg;
+      l.value = l.shares * l.last;
+      l.dayPer = l.last - q.prev;                 // per share, since previous close (includes extended hours)
+      l.dayPct = q.prev ? l.dayPer / q.prev : 0;
+      l.dayUsd = l.dayPer * l.shares;
+      l.extPer = q.ext != null ? q.ext - q.reg : 0; // extended-hours part of the move
+      l.extPct = q.ext != null && q.reg ? l.extPer / q.reg : 0;
+      l.extUsd = l.extPer * l.shares;
+      l.regPct = q.prev ? (q.reg - q.prev) / q.prev : 0;
+      if (l.costShares > 0) {
+        l.avg = l.costSum / l.costShares;
+        l.totUsd = (l.last - l.avg) * l.costShares;
+        l.totPct = l.avg ? (l.last - l.avg) / l.avg : 0;
+      }
+    }
+    return l;
+  });
+}
+
+/* ---------- formatting ---------- */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const usd = (n, d = 2) => n.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: d, maximumFractionDigits: d });
+const sgn = (n, d = 2) => (n > 0.004 ? "+" : n < -0.004 ? "−" : "") + usd(Math.abs(n), d);
+const pct = n => { const v = n * 100, r = Math.abs(v) < 0.005 ? 0 : v; return (r > 0 ? "+" : r < 0 ? "−" : "") + Math.abs(r).toFixed(2) + "%"; };
+const cls = n => n > 0.00004 ? "up" : n < -0.00004 ? "down" : "";
+const num = n => n.toLocaleString("en-US", { maximumFractionDigits: 3 });
+function ago(ms) {
+  const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
+  return s < 5 ? "just now" : s < 60 ? s + "s ago" : s < 3600 ? Math.round(s / 60) + "m ago" : new Date(ms).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
+/* ---------- render ---------- */
+const $ = id => document.getElementById(id);
+function render() {
+  const ses = clockSession();
+  const sEl = $("session"); sEl.textContent = SESSION_LABEL[ses]; sEl.className = "session " + ses;
+  const newest = Math.max(0, ...Object.values(quotes).map(q => q.at || 0));
+  $("updated").textContent = newest ? "Updated " + ago(newest) : "";
+
+  let notes = "";
+  if (pendingImport) {
+    const n = pendingImport.accounts.reduce((s, a) => s + a.positions.length, 0);
+    notes += `<div class="note">Import ${n} positions in ${pendingImport.accounts.length} account(s) from this link?` +
+      (book.accounts.length ? " This replaces the holdings saved on this device." : "") +
+      `<br><button id="imp-yes">Import</button><button id="imp-no" class="ghost">Not now</button></div>`;
+  }
+  if (lastError) notes += `<div class="note err">${esc(lastError)}</div>`;
+  if (!book.accounts.length && !pendingImport) notes += `<div class="note">No holdings yet. Tap ✎ to add your accounts and positions — they stay on this device.</div>`;
+  $("notes").innerHTML = notes;
+
+  if (ui.tab !== "all" && !book.accounts[+ui.tab]) ui.tab = "all";
+  $("tabs").innerHTML = (book.accounts.length > 1 ? [["all", "All accounts"]] : []).concat(book.accounts.map((a, i) => [String(i), a.name]))
+    .map(([id, n]) => `<button class="tab" role="tab" data-tab="${id}" aria-selected="${ui.tab === id || (book.accounts.length === 1)}">${esc(n)}</button>`).join("");
+  $("sort").value = ui.sort;
+
+  const ls = lines(book.accounts.length === 1 ? "0" : ui.tab);
+  const priced = ls.filter(l => l.q);
+  const value = priced.reduce((s, l) => s + l.value, 0);
+  const day = priced.reduce((s, l) => s + l.dayUsd, 0);
+  const extUsd = priced.reduce((s, l) => s + l.extUsd, 0);
+  const prevVal = value - day, regVal = value - extUsd;
+  const withCost = priced.filter(l => l.totUsd != null && !l.cash);
+  const tot = withCost.reduce((s, l) => s + l.totUsd, 0), basis = withCost.reduce((s, l) => s + l.avg * l.costShares, 0);
+  const kinds = new Set(priced.filter(l => l.q.kind).map(l => l.q.kind));
+  const extName = kinds.has("pre") ? "Pre-market" : kinds.has("post") ? "After hours" : (ses === "pre" ? "Pre-market" : "After hours");
+  const stat = (label, usdV, pctV, sub) => `<div class="stat"><div class="label">${label}</div>` +
+    (usdV == null ? `<div class="v dim">–</div>` : `<div class="v ${cls(usdV)}">${sgn(usdV)}</div><div class="s ${cls(usdV)}">${pct(pctV)}${sub ? ` <span class="dim">${sub}</span>` : ""}</div>`) + `</div>`;
+  $("summary").innerHTML = `<div class="label">Total value</div><div class="total">${priced.length ? usd(value) : "–"}</div><div class="stats">` +
+    stat("Today", priced.length ? day : null, prevVal ? day / prevVal : 0) +
+    stat(extName, kinds.size ? extUsd : null, regVal ? extUsd / regVal : 0) +
+    stat("Total gain / loss", withCost.length ? tot : null, basis ? tot / basis : 0, withCost.length < priced.filter(l => !l.cash).length ? "(positions with a cost)" : "") +
+    `</div>`;
+
+  const key = { sym: l => l.sym, day: l => -(l.dayPct ?? -9), dayusd: l => -(l.dayUsd ?? -1e12), val: l => -(l.value ?? -1), tot: l => -(l.totPct ?? -9) }[ui.sort];
+  ls.sort((a, b) => (a.cash - b.cash) || (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : a.sym.localeCompare(b.sym)));
+  $("list").innerHTML = ls.map(rowHtml).join("");
+}
+function rowHtml(l) {
+  const q = l.q;
+  const sub = num(l.shares) + (l.cash ? " shares" : l.avg != null ? " @ " + usd(l.avg) + " avg." : " shares");
+  let h = `<button class="row" data-sym="${esc(l.sym)}" aria-expanded="${openSym === l.sym}"><div><div class="sym">${esc(l.sym)}</div><div class="sub">${sub}</div></div>`;
+  if (!q) return h + `<div class="px dim">no quote</div><div class="pill">–</div></button>`;
+  h += `<div class="px"><div class="p">${usd(l.last)}</div><div class="c ${cls(l.dayPer)}">${sgn(l.dayPer)}</div></div>` +
+       `<div class="pill ${cls(l.dayPct)}">${pct(l.dayPct)}</div>`;
+  if (q.kind === "pre")
+    h += `<div class="ext"><span class="tag">PRE</span><span>pre-market vs. ${usd(q.prev)} close</span>${q.stale ? "<span>· not refreshed</span>" : ""}</div>`;
+  else if (q.kind === "post")
+    h += `<div class="ext"><span class="tag">AFTER</span><span class="${cls(l.extPer)}">${sgn(l.extPer)} (${pct(l.extPct)})</span><span>· close ${usd(q.reg)} <span class="${cls(l.regPct)}">${pct(l.regPct)}</span></span></div>`;
+  else if (q.stale) h += `<div class="ext"><span>not refreshed</span></div>`;
+  if (openSym === l.sym) {
+    const cell = (k, v, c = "") => `<div><div class="k">${k}</div><div class="${c}">${v}</div></div>`;
+    h += `<div class="detail">` + cell("Market value", usd(l.value)) + cell("Today", `${sgn(l.dayUsd)} (${pct(l.dayPct)})`, cls(l.dayUsd)) +
+      cell("Total gain / loss", l.totUsd != null ? `${sgn(l.totUsd)} (${pct(l.totPct)})` : "–", l.totUsd != null ? cls(l.totUsd) : "dim") +
+      cell("Cost basis", l.avg != null ? usd(l.avg * l.costShares) : "–") +
+      (q.kind ? cell(q.kind === "pre" ? "Pre-market move" : "After-hours move", `${sgn(l.extUsd)} (${pct(l.extPct)})`, cls(l.extUsd)) + cell(q.kind === "pre" ? "Prior close" : "Regular session", `${usd(q.reg)} (${pct(q.reg - q.closeChg ? (q.closeChg || 0) / (q.reg - q.closeChg) : 0)})`) : "") +
+      (l.parts.length > 1 ? `<div class="wide"><div class="k">By account</div>${l.parts.map(p => `<div>${esc(p.acct)}: ${num(p.shares)}${p.cost != null ? " @ " + usd(p.cost) : ""}</div>`).join("")}</div>` : "") +
+      (q.ts ? `<div class="wide dim">Last trade: ${esc(q.ts)}</div>` : "") + `</div>`;
+  }
+  return h + `</button>`;
+}
+
+/* ---------- editor ---------- */
+let draft = null;
+function openEditor() {
+  draft = JSON.parse(JSON.stringify(book));
+  if (!draft.accounts.length) draft.accounts.push({ name: "My account", positions: [] });
+  drawEditor(); $("io").value = JSON.stringify(pack(book)); $("io-msg").textContent = "";
+  $("view-main").hidden = true; $("view-edit").hidden = false; scrollTo(0, 0);
+}
+function drawEditor() {
+  $("accts").innerHTML = draft.accounts.map((a, i) => `<div class="acct" data-a="${i}">
+    <div class="acct-head"><input data-f="name" value="${esc(a.name)}" aria-label="Account name"><button class="x" data-del-acct style="width:44px" aria-label="Delete account">✕</button></div>
+    <div class="ehead"><span>Symbol</span><span>Shares</span><span>Avg cost</span><span></span></div>
+    ${a.positions.map((p, j) => `<div class="erow" data-p="${j}">
+      <input data-f="sym" value="${esc(p.sym)}" autocapitalize="characters" autocomplete="off" aria-label="Symbol">
+      <input data-f="shares" value="${p.shares || ""}" inputmode="decimal" aria-label="Shares">
+      <input data-f="cost" value="${p.cost ?? ""}" inputmode="decimal" aria-label="Average cost">
+      <button class="x" data-del-pos aria-label="Remove">✕</button></div>`).join("")}
+    <button class="btn ghost" data-add-pos>+ Add position</button></div>`).join("");
+}
+function readEditor() {
+  document.querySelectorAll("#accts .acct").forEach(el => {
+    const a = draft.accounts[+el.dataset.a];
+    a.name = el.querySelector('[data-f="name"]').value.trim() || "Account";
+    el.querySelectorAll(".erow").forEach(r => {
+      const p = a.positions[+r.dataset.p], v = f => r.querySelector(`[data-f="${f}"]`).value.replace(/[$,\s]/g, "");
+      p.sym = v("sym").toUpperCase(); p.shares = parseFloat(v("shares")) || 0; p.cost = v("cost") === "" ? null : parseFloat(v("cost"));
+    });
+  });
+}
+$("accts").addEventListener("click", e => {
+  const acct = e.target.closest(".acct"); if (!acct) return; const i = +acct.dataset.a;
+  if (e.target.matches("[data-add-pos]")) { readEditor(); draft.accounts[i].positions.push({ sym: "", shares: 0, cost: null }); drawEditor(); $("accts").children[i].querySelector(".erow:last-of-type input").focus(); }
+  else if (e.target.matches("[data-del-pos]")) { readEditor(); draft.accounts[i].positions.splice(+e.target.closest(".erow").dataset.p, 1); drawEditor(); }
+  else if (e.target.matches("[data-del-acct]")) {
+    if (e.target.dataset.sure) { readEditor(); draft.accounts.splice(i, 1); drawEditor(); }
+    else { e.target.dataset.sure = 1; e.target.textContent = "Sure?"; e.target.style.width = "70px"; }
+  }
+});
+$("add-acct").onclick = () => { readEditor(); draft.accounts.push({ name: "New account", positions: [] }); drawEditor(); };
+function closeEditor() { $("view-edit").hidden = true; $("view-main").hidden = false; draft = null; }
+$("done").onclick = () => { readEditor(); book = unpack(pack(draft)); save(K_POS, book); closeEditor(); render(); refresh(); };
+$("cancel").onclick = closeEditor;
+$("copy").onclick = async () => {
+  readEditor(); $("io").value = JSON.stringify(pack(unpack(pack(draft))));
+  try { await navigator.clipboard.writeText($("io").value); $("io-msg").textContent = "Copied."; } catch { $("io").select(); $("io-msg").textContent = "Select all and copy."; }
+};
+$("load").onclick = () => {
+  try { draft = unpack(JSON.parse($("io").value)); drawEditor(); $("io-msg").textContent = "Loaded — tap Save to keep."; }
+  catch (e) { $("io-msg").textContent = "That text isn't a holdings backup."; }
+};
+
+/* ---------- events ---------- */
+$("edit").onclick = openEditor;
+$("refresh").onclick = refresh;
+$("sort").onchange = e => { ui.sort = e.target.value; save(K_UI, ui); render(); };
+$("tabs").addEventListener("click", e => { const t = e.target.closest("[data-tab]"); if (t) { ui.tab = t.dataset.tab; save(K_UI, ui); render(); } });
+$("list").addEventListener("click", e => { const r = e.target.closest("[data-sym]"); if (r) { openSym = openSym === r.dataset.sym ? null : r.dataset.sym; render(); } });
+$("notes").addEventListener("click", e => {
+  if (e.target.id === "imp-yes") { book = pendingImport; save(K_POS, book); pendingImport = null; render(); refresh(); }
+  if (e.target.id === "imp-no") { pendingImport = null; render(); }
+});
+
+/* one-time setup link: …/portfolio/#import=<base64 of the backup text>. The part after # never leaves the browser. */
+function readImportHash() {
+  const m = /^#import=(.+)$/.exec(location.hash);
+  if (!m) return;
+  try { pendingImport = unpack(JSON.parse(b64d(m[1]))); } catch { lastError = "The import link is damaged."; }
+  history.replaceState(null, "", location.pathname + location.search);
+}
+addEventListener("hashchange", () => { readImportHash(); render(); });
+
+/* auto refresh: every 30 s while a session is trading, every 5 min otherwise; only while visible */
+let timer = null;
+function schedule() {
+  clearTimeout(timer);
+  if (document.hidden) return;
+  timer = setTimeout(async () => { if ($("view-edit").hidden) await refresh(); schedule(); }, clockSession() === "closed" ? 300000 : 30000);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { refresh(); } schedule(); });
+setInterval(() => { if ($("view-edit").hidden && !document.hidden) { const n = Math.max(0, ...Object.values(quotes).map(q => q.at || 0)); $("updated").textContent = n ? "Updated " + ago(n) : ""; } }, 10000);
+
+readImportHash();
+render();
+refresh();
+schedule();
+</script>
+</body>
+</html>
