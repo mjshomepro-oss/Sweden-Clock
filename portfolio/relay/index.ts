@@ -77,7 +77,7 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "GET") return new Response("Method not allowed", { status: 405, headers: cors });
 
   const raw = new URL(req.url).searchParams.get("s") ?? "";
-  const syms = [...new Set(raw.toUpperCase().split(",").filter((s) => /^[A-Z][A-Z0-9.\-]{0,9}$/.test(s)))].slice(0, 40);
+  const syms = [...new Set(raw.toUpperCase().split(",").filter((s) => /^[A-Z][A-Z0-9.\-]{0,15}$/.test(s)))].slice(0, 40);
   const log: string[] = [];
   const got = await Promise.all(syms.map((s) => one(s, log)));
   const q: Record<string, unknown> = {};

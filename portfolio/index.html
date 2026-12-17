@@ -112,7 +112,7 @@
 
   <section id="view-edit" hidden>
     <div class="top"><h2 style="flex:1">Holdings</h2><button id="done" class="btn">Save</button><button id="cancel" class="btn ghost">Cancel</button></div>
-    <p class="dim" style="font-size:.84rem">Leave average cost blank if unknown. Money-market funds (SPAXX, FDRXX…) are treated as cash at $1.</p>
+    <p class="dim" style="font-size:.84rem">Leave average cost blank if unknown. Money-market funds (SPAXX, FDRXX…) are treated as cash at $1. For crypto, add -USD to the symbol (AVAX-USD).</p>
     <div id="accts"></div>
     <button id="add-acct" class="btn ghost">+ Add account</button>
     <div class="acct">
@@ -148,7 +148,7 @@ function unpack(o) {
   return { accounts: o.a.map(a => ({
     name: String(a.n || "Account").slice(0, 40),
     positions: (a.p || []).map(p => ({
-      sym: String(p[0] || "").toUpperCase().replace(/[^A-Z0-9.\-^=]/g, "").slice(0, 12),
+      sym: String(p[0] || "").toUpperCase().replace(/[^A-Z0-9.\-^=]/g, "").slice(0, 16),
       shares: Number(p[1]) || 0,
       cost: p[2] == null || p[2] === "" || isNaN(Number(p[2])) ? null : Number(p[2])
     })).filter(p => p.sym && p.shares > 0)
@@ -186,6 +186,7 @@ function normalize(d) {
   if (d.n) {                                   // already reduced by the relay
     const n = d.n;
     if (!(n.reg > 0)) throw new Error("No price");
+    if (n.rt && Date.now() / 1000 - n.rt > 6 * 86400) throw new Error("Price is out of date");   // a dead ticker
     const ext = n.ext > 0 ? n.ext : null;
     let prev = n.prev > 0 ? n.prev : n.reg, quiet = false;
     // A new trading day has started but this stock hasn't traded yet: its move today is zero,
@@ -236,7 +237,7 @@ async function refresh() {
       try { quotes[s] = Object.assign(normalize(got[s] || {}), { at: Date.now() }); }
       catch (e) { failed.push(s); if (quotes[s]) quotes[s].stale = true; }
     }
-    lastError = failed.length ? "No quote for: " + failed.join(", ") : null;
+    lastError = failed.length ? "No quote for: " + failed.map(label).join(", ") : null;
   } catch (e) {
     for (const s of syms) if (quotes[s]) quotes[s].stale = true;
     lastError = RELAY.url ? "Couldn't reach the quote service. Showing the last prices saved on this device." : "Live quotes aren't connected yet.";
@@ -284,6 +285,12 @@ function lines(tab) {
 /* ---------- formatting ---------- */
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const usd = (n, d = 2) => n.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: d, maximumFractionDigits: d });
+// Prices under $1 (many crypto coins) need more than two decimals to mean anything.
+const px = n => Math.abs(n) >= 1 || n === 0 ? usd(n) : "$" + Number(Math.abs(n).toPrecision(4)).toLocaleString("en-US", { maximumFractionDigits: 10 });
+const sgnPx = n => (n > 0 ? "+" : n < 0 ? "−" : "") + px(Math.abs(n));
+// AVAX-USD and XCN18679-USD are shown as AVAX and XCN.
+const label = s => s.replace(/\d*-USD$/, "");
+const isCrypto = s => /-USD$/.test(s);
 const sgn = (n, d = 2) => (n > 0.004 ? "+" : n < -0.004 ? "−" : "") + usd(Math.abs(n), d);
 const pct = n => { const v = n * 100, r = Math.abs(v) < 0.005 ? 0 : v; return (r > 0 ? "+" : r < 0 ? "−" : "") + Math.abs(r).toFixed(2) + "%"; };
 const cls = n => n > 0.00004 ? "up" : n < -0.00004 ? "down" : "";
@@ -341,15 +348,15 @@ function render() {
 }
 function rowHtml(l) {
   const q = l.q;
-  const sub = num(l.shares) + (l.cash ? " shares" : l.avg != null ? " @ " + usd(l.avg) + " avg." : " shares");
-  let h = `<button class="row" data-sym="${esc(l.sym)}" aria-expanded="${openSym === l.sym}"><div><div class="sym">${esc(l.sym)}</div><div class="sub">${sub}</div></div>`;
+  const sub = num(l.shares) + (l.cash ? " shares" : l.avg != null ? " @ " + px(l.avg) + " avg." : isCrypto(l.sym) ? "" : " shares");
+  let h = `<button class="row" data-sym="${esc(l.sym)}" aria-expanded="${openSym === l.sym}"><div><div class="sym">${esc(label(l.sym))}</div><div class="sub">${sub}</div></div>`;
   if (!q) return h + `<div class="px dim">no quote</div><div class="pill">–</div></button>`;
-  h += `<div class="px"><div class="p">${usd(l.last)}</div><div class="c ${cls(l.dayPer)}">${sgn(l.dayPer)}</div></div>` +
+  h += `<div class="px"><div class="p">${px(l.last)}</div><div class="c ${cls(l.dayPer)}">${sgnPx(l.dayPer)}</div></div>` +
        `<div class="pill ${cls(l.dayPct)}">${pct(l.dayPct)}</div>`;
   if (q.kind === "pre")
-    h += `<div class="ext"><span class="tag">PRE</span><span>pre-market vs. ${usd(q.prev)} close</span>${q.stale ? "<span>· not refreshed</span>" : ""}</div>`;
+    h += `<div class="ext"><span class="tag">PRE</span><span>pre-market vs. ${px(q.prev)} close</span>${q.stale ? "<span>· not refreshed</span>" : ""}</div>`;
   else if (q.kind === "post")
-    h += `<div class="ext"><span class="tag">AFTER</span><span class="${cls(l.extPer)}">${sgn(l.extPer)} (${pct(l.extPct)})</span><span>· close ${usd(q.reg)} <span class="${cls(l.regPct)}">${pct(l.regPct)}</span></span></div>`;
+    h += `<div class="ext"><span class="tag">AFTER</span><span class="${cls(l.extPer)}">${sgnPx(l.extPer)} (${pct(l.extPct)})</span><span>· close ${px(q.reg)} <span class="${cls(l.regPct)}">${pct(l.regPct)}</span></span></div>`;
   else if (q.stale) h += `<div class="ext"><span>not refreshed</span></div>`;
   else if (q.quiet) h += `<div class="ext"><span>no trades yet today</span></div>`;
   if (openSym === l.sym) {
@@ -357,8 +364,8 @@ function rowHtml(l) {
     h += `<div class="detail">` + cell("Market value", usd(l.value)) + cell("Today", `${sgn(l.dayUsd)} (${pct(l.dayPct)})`, cls(l.dayUsd)) +
       cell("Total gain / loss", l.totUsd != null ? `${sgn(l.totUsd)} (${pct(l.totPct)})` : "–", l.totUsd != null ? cls(l.totUsd) : "dim") +
       cell("Cost basis", l.avg != null ? usd(l.avg * l.costShares) : "–") +
-      (q.kind ? cell(q.kind === "pre" ? "Pre-market move" : "After-hours move", `${sgn(l.extUsd)} (${pct(l.extPct)})`, cls(l.extUsd)) + cell(q.kind === "pre" ? "Prior close" : "Regular session", usd(q.reg) + (q.kind === "post" ? ` (${pct(l.regPct)})` : "")) : "") +
-      (l.parts.length > 1 ? `<div class="wide"><div class="k">By account</div>${l.parts.map(p => `<div>${esc(p.acct)}: ${num(p.shares)}${p.cost != null ? " @ " + usd(p.cost) : ""}</div>`).join("")}</div>` : "") +
+      (q.kind ? cell(q.kind === "pre" ? "Pre-market move" : "After-hours move", `${sgn(l.extUsd)} (${pct(l.extPct)})`, cls(l.extUsd)) + cell(q.kind === "pre" ? "Prior close" : "Regular session", px(q.reg) + (q.kind === "post" ? ` (${pct(l.regPct)})` : "")) : "") +
+      (l.parts.length > 1 ? `<div class="wide"><div class="k">By account</div>${l.parts.map(p => `<div>${esc(p.acct)}: ${num(p.shares)}${p.cost != null ? " @ " + px(p.cost) : ""}</div>`).join("")}</div>` : "") +
       (q.ts ? `<div class="wide dim">Last trade: ${esc(q.ts)}</div>` : "") + `</div>`;
   }
   return h + `</button>`;
