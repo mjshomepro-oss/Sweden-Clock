@@ -100,12 +100,13 @@
     <div id="notes"></div>
     <div class="summary" id="summary"></div>
     <div class="tabs" id="tabs" role="tablist"></div>
-    <div class="tools"><span class="seg" id="mode"><button data-mode="day">Today</button><button data-mode="tot">Total</button></span><label for="sort">Sort</label>
+    <div class="tools"><span class="seg" id="mode"><button data-mode="day">Today</button><button data-mode="tot">Total</button><button data-mode="val">Value</button></span><label for="sort">Sort</label>
       <select id="sort">
         <option value="sym">Symbol</option>
         <option value="day">Today %</option>
         <option value="dayusd">Today $</option>
         <option value="val">Value</option>
+        <option value="cost">Cost</option>
         <option value="tot">Total gain %</option>
       </select>
     </div>
@@ -346,16 +347,21 @@ function render() {
     stat("Total gain / loss", withCost.length ? tot : null, basis ? tot / basis : 0, withCost.length < priced.filter(l => !l.cash).length ? "(positions with a cost)" : "") +
     `</div>`;
 
-  const key = { sym: l => l.sym, day: l => -(l.dayPct ?? -9), dayusd: l => -(l.dayUsd ?? -1e12), val: l => -(l.value ?? -1), tot: l => -(l.totPct ?? -9) }[ui.sort];
+  const key = { sym: l => l.sym, day: l => -(l.dayPct ?? -9), dayusd: l => -(l.dayUsd ?? -1e12), val: l => -(l.value ?? -1), cost: l => -(l.avg != null ? l.avg * l.costShares : -1), tot: l => -(l.totPct ?? -9) }[ui.sort];
   ls.sort((a, b) => (a.cash - b.cash) || (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : a.sym.localeCompare(b.sym)));
+  allValue = value;
   $("list").innerHTML = ls.map(rowHtml).join("");
 }
+let allValue = 0;   // value of everything on screen, for each position's share of it
 function rowHtml(l) {
   const q = l.q;
   const sub = num(l.shares) + (l.cash ? " shares" : l.avg != null ? " @ " + px(l.avg) + " avg." : isCrypto(l.sym) ? "" : " shares");
   let h = `<button class="row" data-sym="${esc(l.sym)}" aria-expanded="${openSym === l.sym}"><div><div class="sym">${esc(label(l.sym))}</div><div class="sub">${sub}</div></div>`;
   if (!q) return h + `<div class="px dim">no quote</div><div class="pill">–</div></button>`;
-  if (ui.mode === "tot" && !l.cash)   // gain or loss since you bought, for the whole position
+  if (ui.mode === "val")              // what the whole position is worth, what it cost, and its share of the total
+    h += `<div class="px"><div class="p">${usd(l.value)}</div><div class="c dim">${l.cash ? "cash" : l.avg != null ? "cost " + usd(l.avg * l.costShares) : "no cost"}</div></div>` +
+         `<div class="pill">${allValue > 0 ? (l.value / allValue * 100).toFixed(1) + "%" : "–"}</div>`;
+  else if (ui.mode === "tot" && !l.cash)   // gain or loss since you bought, for the whole position
     h += `<div class="px"><div class="p">${px(l.last)}</div><div class="c ${l.totUsd != null ? cls(l.totUsd) : "dim"}">${l.totUsd != null ? sgn(l.totUsd) : "no cost"}</div></div>` +
          `<div class="pill ${l.totUsd != null ? cls(l.totPct) : ""}">${l.totUsd != null ? pct(l.totPct) : "–"}</div>`;
   else
